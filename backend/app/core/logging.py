@@ -21,7 +21,7 @@ def redact_sensitive_values(value: str) -> str:
 
 class JsonFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
-        payload = {
+        payload: dict[str, object] = {
             "timestamp": datetime.now(UTC).isoformat(),
             "level": record.levelname,
             "logger": record.name,
@@ -30,6 +30,12 @@ class JsonFormatter(logging.Formatter):
         request_id = request_id_context.get()
         if request_id:
             payload["request_id"] = request_id
+        for field in ("event", "model", "status", "duration_ms", "retry_count", "error_category"):
+            value = getattr(record, field, None)
+            if isinstance(value, (str, int, float)):
+                payload[field] = (
+                    redact_sensitive_values(str(value)) if isinstance(value, str) else value
+                )
         return json.dumps(payload, ensure_ascii=False)
 
 

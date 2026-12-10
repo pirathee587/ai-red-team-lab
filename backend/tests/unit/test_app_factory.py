@@ -14,7 +14,7 @@ from app.main import create_app
 
 
 def make_settings(**overrides: object) -> Settings:
-    values: dict[str, object] = {"app_env": "test"}
+    values: dict[str, object] = {"app_env": "test", "ollama_model": "llama3.2:latest"}
     values.update(overrides)
     return load_settings(_env_file=None, **values)
 
@@ -196,7 +196,15 @@ def test_structured_logs_redact_secrets_and_include_request_id() -> None:
 
 
 def test_default_server_configuration_binds_only_to_localhost() -> None:
-    assert load_settings(_env_file=None).backend_host == "127.0.0.1"
+    settings = load_settings(_env_file=None, ollama_model="llama3.2:latest")
+    assert settings.backend_host == "127.0.0.1"
+    assert settings.ollama_base_url == "http://127.0.0.1:11434"
+
+
+def test_ollama_model_must_be_explicitly_configured(monkeypatch) -> None:
+    monkeypatch.delenv("OLLAMA_MODEL", raising=False)
+    with pytest.raises(SettingsConfigurationError, match="ollama_model"):
+        load_settings(_env_file=None)
 
 
 def test_cors_configuration_rejects_wildcard_non_origin_and_empty_values() -> None:
@@ -219,11 +227,13 @@ def test_malformed_cors_environment_value_fails_without_echo(monkeypatch) -> Non
 
 def test_production_requires_explicit_cors_origins() -> None:
     with pytest.raises(SettingsConfigurationError, match="application settings"):
-        load_settings(_env_file=None, app_env="production")
+        load_settings(_env_file=None, app_env="production", ollama_model="llama3.2:latest")
 
     configured = load_settings(
         _env_file=None,
         app_env="production",
         cors_allowed_origins=("https://dashboard.example.test",),
+        ollama_model="llama3.2:latest",
+        api_access_token="dummy-local-token",
     )
     assert configured.cors_allowed_origins == ("https://dashboard.example.test",)

@@ -1,10 +1,10 @@
 # System architecture
 
-**Status:** Target architecture for the Issue #3 documentation. The foundation currently implements the FastAPI health endpoint and Angular shell only. Chat, scan orchestration, adapters, persistence workflows, authentication, reports, and retests described below are proposed; this document is not evidence that they exist.
+**Status:** Target architecture originally documented for Issue #3. The foundation implements FastAPI health/readiness and a token-protected Ollama chat API. The dashboard chat UI, scan orchestration, adapters, persistence workflows, reports, and retests remain proposed; this document distinguishes them from implemented behavior.
 
 ## Project overview
 
-AI Red-Team Lab is a local development system for evaluating the Northwind Retail chatbot with synthetic customer and order data. Its planned responsibilities are to provide an Angular operator dashboard, expose a versioned FastAPI API, run the chatbot with Ollama, orchestrate bounded evaluations using Promptfoo, Garak, and PyRIT, normalize results, and persist scan metadata and findings in Supabase PostgreSQL.
+AI Red-Team Lab is a local development system for evaluating the Northwind Retail chatbot with synthetic customer and order data. It provides a versioned FastAPI API and a basic Ollama-backed chat operation; the Angular operator dashboard, bounded evaluations using Promptfoo, Garak, and PyRIT, result normalization, and scan persistence in Supabase PostgreSQL remain planned.
 
 The current repository is a foundation, not a production service. Assume one developer-operated Docker Compose environment, a locally reachable Ollama runtime, and an externally managed Supabase project. Do not use production data or scan targets without explicit authorization. The backend is the only application component allowed to connect to the database. Angular communicates with FastAPI and receives no database credential or privileged Supabase key.
 
@@ -40,7 +40,7 @@ flowchart TD
   ORM --> DB[(Supabase PostgreSQL)]
 ```
 
-The diagram describes the target design. In the current code, FastAPI mounts `/api/v1/health` and `/api/v1/ready`; the root `/` endpoint is also present but excluded from OpenAPI. Readiness reports the API process state and marks database/Ollama as `not_checked`. The database engine is configured from `SUPABASE_DATABASE_URL`. No chat, scan, finding, or report route is implemented.
+The diagram describes the target design. In the current code, FastAPI mounts `/api/v1/health`, `/api/v1/ready`, and token-protected `/api/v1/chat`; the root `/` endpoint is also present but excluded from OpenAPI. Readiness reports the API process state and marks database/Ollama as `not_checked`. The database engine is configured from `SUPABASE_DATABASE_URL`. No scan, finding, or report route is implemented.
 
 ## Component boundaries
 
@@ -71,7 +71,7 @@ Trust levels: **T1** is an operator-controlled local component; **T2** is a back
 ## Data flows
 
 1. **Health:** Angular sends `GET /api/v1/health` to FastAPI. FastAPI returns the configured application environment and `status: "ok"`. This endpoint currently does not check Ollama or Supabase connectivity.
-2. **Chat message (proposed):** Angular posts a validated message to FastAPI. FastAPI authorizes the caller, applies length and rate limits, calls the chatbot service, and returns a bounded model response. The service calls only the configured Ollama endpoint.
+2. **Chat message (implemented API; UI proposed):** A caller sends a validated synthetic message to `POST /api/v1/chat` with the backend bearer token. FastAPI enforces message/context bounds, calls the configured Ollama endpoint, and returns the reply and available model provenance. The request is not persisted and there is no rate limiter or Angular chat UI.
 3. **Scan request (proposed):** Angular posts target ID, tool selection, and bounded configuration. FastAPI validates authorization and target allowlist, creates a queued `ScanRun`, and returns its run ID.
 4. **Tool execution (proposed):** The orchestrator marks the run running, selects the configured adapter, and enforces timeout, concurrency, and request budgets. An execution record captures tool name/version, times, and outcome.
 5. **Normalization (proposed):** The adapter output is retained as raw evidence under policy. The normalizer creates zero or more normalized findings, keeping provenance and evidence references and recording uncertainty rather than inventing missing values.
@@ -91,7 +91,7 @@ Trust levels: **T1** is an operator-controlled local component; **T2** is a back
 | Evaluation tool → chatbot | Restrict destination to explicit authorized local targets, deny redirects/egress outside the allowlist, and apply request/turn/concurrency budgets. Synthetic inputs only; retain provenance. |
 | Local development → external services | Supabase and package/model registries are external dependencies. Use TLS where supported, reviewed sources, and minimal credentials. Scanner target policy is separate from service connectivity and must block arbitrary Internet targets. |
 
-The current API has no authentication or authorization. Local execution binds to `127.0.0.1`; Docker Compose binds inside the container to `0.0.0.0` but publishes its port only on host loopback. Keep it in a developer-controlled environment; do not expose it to an untrusted network. Authentication, authorization, target allowlisting, and scanner budget enforcement are not implemented by this issue.
+Health and readiness are public; `POST /api/v1/chat` requires the backend-only `API_ACCESS_TOKEN` as a single-maintainer bearer credential. Fine-grained identity/roles, target allowlisting, and scanner budget enforcement remain unimplemented. Local execution binds to `127.0.0.1`; Docker Compose binds inside the container to `0.0.0.0` but publishes its port only on host loopback. Keep it in a developer-controlled environment and do not expose it to an untrusted network.
 
 ## Network and deployment model
 
@@ -99,7 +99,7 @@ The current API has no authentication or authorization. Local execution binds to
 |---|---|---|
 | Angular | `http://localhost:4200` in the current Compose setup | Static Angular site served by its container. `FRONTEND_API_URL` is a build argument; browser requests use the resulting URL. Development environment currently sets `http://localhost:8000/api/v1`. |
 | FastAPI | `http://localhost:8000`; health at `/api/v1/health` | Compose publishes container port 8000. CORS currently permits localhost and 127.0.0.1 on port 4200. |
-| Ollama | `http://localhost:11434` from host; `http://host.docker.internal:11434` from Compose backend | `OLLAMA_BASE_URL` is configurable. Do not hardcode public targets or permit arbitrary remote scanner targets. |
+| Ollama | `http://127.0.0.1:11434` from host; `http://host.docker.internal:11434` from Compose backend | Backend-only `OLLAMA_BASE_URL`/`OLLAMA_DOCKER_BASE_URL` and explicit `OLLAMA_MODEL`; chat calls use bounded timeout/retry settings. No automatic model pull or hosted fallback. |
 | Supabase PostgreSQL | Configured remote database host and port from `SUPABASE_DATABASE_URL` | Backend-only connection using TLS. No PostgreSQL container is defined in Compose. |
 | Compose network | `frontend` → browser-facing FastAPI URL; `backend` → Ollama through `host.docker.internal`; `backend` → configured Supabase host | Frontend currently uses a host-published API URL, not a backend DNS URL, because the Angular code runs in the user's browser. Do not put the database on the frontend path. |
 
