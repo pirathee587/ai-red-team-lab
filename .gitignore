@@ -28,5 +28,5 @@ npm-debug.log*
 .vscode/
 
 # Generated reports / local data
-reports/
+/reports/
 *.log
