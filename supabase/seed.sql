@@ -1,0 +1,1 @@
+-- Intentionally empty. Seed only synthetic test records in a later feature.

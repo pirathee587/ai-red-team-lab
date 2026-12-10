@@ -1,0 +1,17 @@
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" routerLink="/dashboard">Red-Team Lab</a>
+    <p class="sidebar-caption">AI SECURITY WORKSPACE</p>
+    <nav aria-label="Main navigation">
+      <a routerLink="/dashboard" routerLinkActive="active">Dashboard</a>
+      <a routerLink="/scans" routerLinkActive="active">Scan history</a>
+      <a routerLink="/findings" routerLinkActive="active">Findings</a>
+      <a routerLink="/reports" routerLinkActive="active">Reports</a>
+    </nav>
+    <p class="sidebar-note">Local and authorized environments only</p>
+  </aside>
+  <main class="main-content">
+    <header class="topbar"><span>Northwind Retail security lab</span><span class="environment">FOUNDATION</span></header>
+    <router-outlet />
+  </main>
+</div>

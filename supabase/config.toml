@@ -1,0 +1,16 @@
+# Supabase CLI project configuration. No project credentials belong in this file.
+project_id = "ai-red-team-lab"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 15
+
+[studio]
+enabled = true
+port = 54323
