@@ -1,6 +1,6 @@
 # Configuration and network boundaries
 
-**Status:** Documents existing settings and target configuration for future adapters. Adapter settings below are design requirements; Promptfoo, Garak, PyRIT, authentication, target allowlists, and evidence-retention jobs are not implemented in the current foundation.
+**Status:** Documents current settings and target configuration for future adapters. The chat route uses a single backend-only bearer token; broader user/role authentication, Promptfoo, Garak, PyRIT, target allowlists, and evidence-retention jobs are not implemented.
 
 ## Configuration classes
 
@@ -25,9 +25,12 @@ Do not store a real secret in a fixture, snapshot, example, frontend environment
 | `SUPABASE_DATABASE_URL` | Empty unless configured | Backend-only secret; SQLAlchemy connection to managed Supabase PostgreSQL. Use TLS (`sslmode=require` in example) and least privilege. |
 | `SUPABASE_URL` | Project URL placeholder | Backend configuration; do not treat as a credential. Not currently used by application routes. |
 | `SUPABASE_ANON_KEY` | Empty | Backend setting in this foundation, wrapped as a secret; do not send it to Angular. No current route uses it. Never place a service-role/privileged key here or in frontend code. |
-| `OLLAMA_BASE_URL` | `http://localhost:11434` in backend settings; Compose overrides to `http://host.docker.internal:11434` | Backend-only endpoint configuration. Restrict to approved local/private runtime; reject request-supplied destinations. |
-| `OLLAMA_MODEL` | `llama3.2:latest` | Backend model selection; record resolved model/version for evaluations when available. |
-| `OLLAMA_REQUEST_TIMEOUT` | `60` seconds | Backend timeout; apply to actual connect/read/total operations when implemented. |
+| `API_ACCESS_TOKEN` | Empty placeholder | Backend-only bearer token used by `POST /api/v1/chat`. Generate a private local value; never place it in Angular. Production startup requires a non-empty value. |
+| `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` for local execution | Backend-only endpoint; validated HTTP(S) origin without credentials/path. Explicit remote endpoints must be authorized. |
+| `OLLAMA_DOCKER_BASE_URL` | `http://host.docker.internal:11434` in the Compose example | Compose-only network alias for the host Ollama process. A remote Compose endpoint must be explicitly configured and authorized here. |
+| `OLLAMA_MODEL` | `llama3.2:latest` example; required setting | Explicit model name. The backend never pulls or downloads it. Resolve and record returned model/digest when available. |
+| `OLLAMA_TIMEOUT_SECONDS` | `60` seconds | Validated HTTP request timeout. |
+| `OLLAMA_MAX_RETRIES` | `2` | Maximum additional attempts for connection failures only; valid range 0–5. |
 
 The root and backend `.env.example` files show placeholders and setting names. Local `.env` files are ignored by Git. The Angular production environment currently also contains `http://localhost:8000/api/v1`; Compose's `FRONTEND_API_URL` is a frontend build argument. A deployment must supply the correct public API base URL at build time; localhost is only meaningful for a browser on the same developer machine.
 
@@ -45,7 +48,9 @@ Use TLS, a least-privileged database role, parameterized SQL, and careful poolin
 
 ## Ollama configuration
 
-`OLLAMA_BASE_URL`, `OLLAMA_MODEL`, and `OLLAMA_REQUEST_TIMEOUT` configure the backend's model runtime. The host process normally uses `http://localhost:11434`; the backend container uses `http://host.docker.internal:11434` in the current Compose configuration. Never accept a URL from a chat request. A future setting should allow only an operator-configured local/private endpoint and validate scheme/host at startup. Do not point the evaluator at public models or endpoints unless a separate scope explicitly authorizes that destination and its data handling.
+`OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `OLLAMA_TIMEOUT_SECONDS`, and `OLLAMA_MAX_RETRIES` configure the backend's model runtime. Local execution defaults to `http://127.0.0.1:11434`; Compose uses `OLLAMA_DOCKER_BASE_URL` (the example points to `host.docker.internal`). Never accept a URL from a chat request. The configured URL is validated at startup. A remote endpoint must be an explicit operator choice, authorized for the test, and use HTTPS where available; there is no hosted-provider fallback. The client disables environment proxy discovery and does not follow redirects.
+
+The chat route uses `API_ACCESS_TOKEN` as a single-maintainer bearer credential because the API contract requires authorization. It remains backend-only, is compared in constant time, and must not be included in Angular configuration or application logs. This is not a multi-user identity or role system.
 
 ## Evaluation adapter configuration (proposed)
 
@@ -61,7 +66,7 @@ Record the effective non-secret configuration snapshot, tool version, and model 
 
 ## Timeouts, scan limits, logging, and retention
 
-The existing setting is `OLLAMA_REQUEST_TIMEOUT=60`; the foundation does not yet enforce scanner budgets or evidence cleanup. Future implementation must define independent connect/read/total timeouts for each upstream dependency and bounded retries. Scan limits should include maximum duration, requests/cases/turns, concurrency, prompt and response size, and total artifact size. Enforce limits in the backend, not only in the UI or tool configuration.
+Ollama requests use `OLLAMA_TIMEOUT_SECONDS=60` and retry connection failures at most `OLLAMA_MAX_RETRIES=2` times by default. HTTP errors, timeouts, cancellation, invalid requests, and malformed responses are not retried. Scanner budgets and evidence cleanup remain future work. Future scan limits should include maximum duration, requests/cases/turns, concurrency, prompt and response size, and total artifact size. Enforce limits in the backend, not only in the UI or tool configuration.
 
 Local FastAPI execution binds to `127.0.0.1` by default. Docker Compose sets the container's `BACKEND_HOST` to `0.0.0.0` so the frontend/host-published port can reach it, but publishes that port only on `127.0.0.1` of the host. A custom non-local host must be an explicit `BACKEND_HOST` setting and requires a deliberate network/security review.
 
@@ -73,7 +78,7 @@ Evidence retention needs an explicit period, access policy, deletion process, an
 
 | Source → destination | Current/proposed path | Boundary rules |
 |---|---|---|
-| Browser → FastAPI | Browser uses `FRONTEND_API_URL`, currently `http://localhost:8000/api/v1` | Exact CORS origin; API validates all input. Authentication is absent today; remain local/developer-only. |
+| Browser → FastAPI | Browser uses `FRONTEND_API_URL`, currently `http://localhost:8000/api/v1` | Exact CORS origin; API validates all input. Chat requires the backend bearer token; health/readiness are public. Remain local/developer-only. |
 | FastAPI container → Ollama | `host.docker.internal:11434` in Compose | Configured local runtime; no arbitrary client endpoint or public target. Timeout and size limits required. |
 | FastAPI → Supabase PostgreSQL | Host and port from backend-only `SUPABASE_DATABASE_URL` | TLS, least privilege, and reviewed SQL migrations. No frontend route. |
 | Evaluation adapters → chatbot/model | Configured target ID resolves to approved local service | Explicit written authorization, allowlist, redirect/egress restrictions, synthetic data, bounded run, stop control. |

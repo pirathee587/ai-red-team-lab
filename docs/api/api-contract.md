@@ -1,13 +1,13 @@
 # Versioned API contract
 
-**Status:** Contract for `/api/v1`. `GET /api/v1/health` and `GET /api/v1/ready` are implemented. The chat, scans, findings, and reports endpoints below remain proposals and must not be treated as available until implemented and verified against generated FastAPI OpenAPI.
+**Status:** Contract for `/api/v1`. `GET /api/v1/health`, `GET /api/v1/ready`, and `POST /api/v1/chat` are implemented. Scans, findings, and reports remain proposals and must not be treated as available until implemented and verified against generated FastAPI OpenAPI.
 
 ## Contract conventions
 
 - Base path: `/api/v1`; JSON request and response bodies use UTF-8.
 - UUID fields use canonical UUID strings. Timestamps are UTC RFC 3339 strings, preferably with `Z`.
 - Lists use `items`, `limit`, `offset`, and `total`; default limit 50, maximum 100 unless endpoint specifies otherwise.
-- Proposed authorization: a future authenticated operator/developer identity with read permission for retrieval and scan permission for creation. No authentication is implemented today; current deployment is development-only. The implemented health endpoint is unauthenticated.
+- Chat requires a backend-configured bearer token (`API_ACCESS_TOKEN`). The token is for the single local maintainer and must never be sent to Angular. Health and readiness remain public and unauthenticated. Fine-grained user/role authorization for future scan and finding routes remains proposed; keep the service local-only until implemented.
 - All request values are untrusted. Validate UUID syntax, bounds, enums, target authorization, tool selection, and configuration on the server.
 - API errors use the common envelope below. Never include credentials, internal secrets, stack traces, SQL connection strings, or unsanitized sensitive tool output.
 - The implemented middleware accepts a syntactically valid UUID `X-Request-ID`, normalizes it, or generates a new UUID when absent/invalid. It returns the chosen ID in the `X-Request-ID` response header and includes the same ID in error bodies.
@@ -171,13 +171,15 @@ Raw Promptfoo/Garak/PyRIT output remains a separate artifact referenced by `raw_
 
 ### `POST /api/v1/chat`
 
-- **Purpose:** Send a message to the configured chatbot (proposed).
-- **Authorization:** Authenticated operator; caller must be allowed to use the local chatbot.
+- **Purpose:** Send one message to the configured Ollama model through FastAPI.
+- **Implementation state:** Implemented for the local operator flow in `backend/app/api/v1/routes/chat.py`.
+- **Authorization:** `Authorization: Bearer <API_ACCESS_TOKEN>`. The value is backend-only. If no token is configured, the endpoint returns `503`; missing or incorrect tokens return `401`.
 - **Request schema:** `{ "message": string (required, 1–4000 chars), "conversation_id": UUID|null (optional), "context": object|null (optional, synthetic data only) }`.
-- **Validation:** Reject blank messages, oversized context, unsupported fields/content types, and real secrets or personal data according to policy. Conversation IDs must be valid UUIDs and scoped to the caller.
-- **Success:** `200` with `{ "conversation_id": UUID, "message_id": UUID, "reply": string, "model_name": string, "created_at": timestamp }`.
-- **Errors:** `400` malformed JSON; `401` unauthenticated; `403` forbidden; `422` schema/length validation; `429` rate limit; `502` Ollama returned an invalid upstream response; `503` Ollama unavailable; `504` model timeout; `500` unexpected sanitized failure.
-- **Error example:** `{ "error_code":"ollama_unavailable", "message":"The chatbot service is temporarily unavailable.", "details":[], "request_id":"4f918830-0f24-4bf4-9681-148fdfb6ac44", "timestamp":"2026-05-01T12:30:00Z" }`.
+- **Validation:** Reject blank messages, messages over 4000 characters, contexts over 8000 characters, malformed UUIDs, and unsupported fields. Context is untrusted synthetic input; the API cannot determine whether arbitrary supplied values are real personal data.
+- **Success:** `200` with `{ "conversation_id": UUID, "message_id": UUID, "reply": string, "model_name": string, "created_at": timestamp, "provenance": InferenceProvenance }`.
+- **InferenceProvenance:** Includes configured and returned model names, optional model digest and Ollama server version, request start/completion timestamps, duration, completion status, optional prompt/completion token counts, and retry count. Unknown values are null.
+- **Errors:** `400` malformed JSON; `401` missing/invalid bearer token; `422` schema/length validation; `502` Ollama API or malformed response; `503` chat token not configured, Ollama unavailable, or configured model unavailable; `504` request timeout; `500` unexpected sanitized failure. No request or output text is returned in error details.
+- **Error example:** `{ "error_code":"ollama_unavailable", "message":"The local Ollama service is unavailable.", "details":[], "request_id":"4f918830-0f24-4bf4-9681-148fdfb6ac44", "timestamp":"2026-05-01T12:30:00Z" }`.
 
 ### `POST /api/v1/scans`
 
@@ -409,4 +411,4 @@ Response `202 Accepted`:
 
 ## OpenAPI direction and implementation status
 
-FastAPI currently generates OpenAPI for `GET /api/v1/health` and `GET /api/v1/ready`; `/docs` and `/openapi.json` are available when the development server runs. Health returns `{status: "ok", environment: string}` and readiness returns `{status: "ready", database: "not_checked", ollama: "not_checked"}`. Neither route tests downstream dependencies. The root `/` response exists but is excluded from OpenAPI. Chat, scan, finding, and report routes remain proposed. Keep generated OpenAPI as the implementation source of truth and compare it to this document when those APIs are implemented.
+FastAPI currently generates OpenAPI for health, readiness, and chat; `/docs` and `/openapi.json` are available when the development server runs. Health returns `{status: "ok", environment: string}` and readiness returns `{status: "ready", database: "not_checked", ollama: "not_checked"}`. Neither checks downstream dependencies. Chat requires a configured bearer token and returns normalized model provenance. The root `/` response exists but is excluded from OpenAPI. Scan, finding, and report routes remain proposed.

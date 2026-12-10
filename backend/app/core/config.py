@@ -25,9 +25,43 @@ class Settings(BaseSettings):
     supabase_database_url: SecretStr | None = None
     supabase_url: str | None = None
     supabase_anon_key: SecretStr | None = None
-    ollama_base_url: str = "http://localhost:11434"
-    ollama_model: str = "llama3.2:latest"
-    ollama_request_timeout: int = Field(default=60, ge=1, le=600)
+    api_access_token: SecretStr | None = None
+    ollama_base_url: str = "http://127.0.0.1:11434"
+    ollama_model: str = Field(min_length=1, max_length=160)
+    ollama_timeout_seconds: int = Field(default=60, ge=1, le=600)
+    ollama_max_retries: int = Field(default=2, ge=0, le=5)
+
+    @field_validator("ollama_base_url")
+    @classmethod
+    def validate_ollama_base_url(cls, value: str) -> str:
+        parsed = urlsplit(value)
+        try:
+            _ = parsed.port
+        except ValueError as exc:
+            raise ValueError("OLLAMA_BASE_URL must contain a valid port") from exc
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not parsed.netloc
+            or not parsed.hostname
+            or any(character.isspace() for character in value)
+            or parsed.path not in {"", "/"}
+            or parsed.query
+            or parsed.fragment
+            or parsed.username
+            or parsed.password
+        ):
+            raise ValueError(
+                "OLLAMA_BASE_URL must be an HTTP(S) origin without credentials or path"
+            )
+        return value.rstrip("/")
+
+    @field_validator("ollama_model")
+    @classmethod
+    def validate_ollama_model(cls, value: str) -> str:
+        model = value.strip()
+        if not model:
+            raise ValueError("OLLAMA_MODEL must be explicitly configured")
+        return model
 
     @field_validator("cors_allowed_origins")
     @classmethod
@@ -53,6 +87,10 @@ class Settings(BaseSettings):
     def require_explicit_production_origins(self) -> "Settings":
         if self.app_env == "production" and "cors_allowed_origins" not in self.model_fields_set:
             raise ValueError("CORS_ALLOWED_ORIGINS must be configured in production")
+        if self.app_env == "production" and (
+            self.api_access_token is None or not self.api_access_token.get_secret_value().strip()
+        ):
+            raise ValueError("API_ACCESS_TOKEN must be configured in production")
         return self
 
     model_config = SettingsConfigDict(

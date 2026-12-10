@@ -57,7 +57,7 @@ The API is at `http://127.0.0.1:8000`; the dashboard is at `http://localhost:420
 
 ### Ollama networking
 
-For a locally installed Ollama on macOS and a backend running in Docker, set `OLLAMA_BASE_URL=http://host.docker.internal:11434`. From a backend running directly on macOS, use `http://localhost:11434`. Configure `OLLAMA_MODEL` and `OLLAMA_REQUEST_TIMEOUT` as needed. Pull model weights manually when ready; startup does not download them.
+For a locally installed Ollama on macOS and a backend running in Docker, set `OLLAMA_DOCKER_BASE_URL=http://host.docker.internal:11434` in `.env`. From a backend running directly on macOS, use `OLLAMA_BASE_URL=http://127.0.0.1:11434`. Set the required `OLLAMA_MODEL`, `API_ACCESS_TOKEN`, `OLLAMA_TIMEOUT_SECONDS`, and `OLLAMA_MAX_RETRIES`. See the [Ollama integration guide](docs/integrations/ollama.md) for installation, configuration, and a synthetic chat check. The backend never downloads models automatically.
 
 ## Database migration convention
 
@@ -71,7 +71,7 @@ Only test your local chatbot or explicitly authorized environments. Use fictiona
 
 See the [threat model](docs/threat-model/threat-model.md) and [security testing policy](docs/threat-model/security-testing-policy.md) for assets, risks, authorized scope, data handling, and stop procedures.
 
-See the [system architecture](docs/architecture/system-architecture.md), [configuration and network boundaries](docs/architecture/configuration-and-network-boundaries.md), and [proposed API contract](docs/api/api-contract.md) for target component flows, trust boundaries, and versioned API schemas. Only the health endpoint is implemented today.
+See the [system architecture](docs/architecture/system-architecture.md), [configuration and network boundaries](docs/architecture/configuration-and-network-boundaries.md), and [API contract](docs/api/api-contract.md) for target component flows, trust boundaries, and versioned API schemas. Health, readiness, and the authenticated chat endpoint are implemented; scan, finding, and report routes remain proposals.
 
 ## Project structure
 
@@ -82,4 +82,4 @@ See the [system architecture](docs/architecture/system-architecture.md), [config
 - `docs/` — architecture, API, setup, and threat boundary notes.
 - `.github/workflows/` — backend and frontend CI.
 
-The chatbot, scan execution, findings schema, and finished dashboard are intentionally future work.
+The Ollama-backed chat API is implemented, while the chat UI, full chatbot application, scan execution, findings schema, and finished dashboard are intentionally future work.
