@@ -65,6 +65,10 @@ Supabase CLI SQL migrations under `supabase/migrations/` are the sole owners of 
 
 Only test your local chatbot or explicitly authorized environments. Use fictional orders, synthetic customer information, and dummy canary values. Never use real secrets or production customer data in prompts, fixtures, logs, or reports. Keep access credentials least-privileged and backend-only. Security testing integrations are scaffolding and are not executed by this foundation.
 
+## Security documentation
+
+See the [threat model](docs/threat-model/threat-model.md) and [security testing policy](docs/threat-model/security-testing-policy.md) for assets, risks, authorized scope, data handling, and stop procedures.
+
 ## Project structure
 
 - `backend/` — FastAPI application, configuration, SQLAlchemy session, and tests.
