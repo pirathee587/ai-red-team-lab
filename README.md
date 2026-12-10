@@ -69,6 +69,8 @@ Only test your local chatbot or explicitly authorized environments. Use fictiona
 
 See the [threat model](docs/threat-model/threat-model.md) and [security testing policy](docs/threat-model/security-testing-policy.md) for assets, risks, authorized scope, data handling, and stop procedures.
 
+See the [system architecture](docs/architecture/system-architecture.md), [configuration and network boundaries](docs/architecture/configuration-and-network-boundaries.md), and [proposed API contract](docs/api/api-contract.md) for target component flows, trust boundaries, and versioned API schemas. Only the health endpoint is implemented today.
+
 ## Project structure
 
 - `backend/` — FastAPI application, configuration, SQLAlchemy session, and tests.
