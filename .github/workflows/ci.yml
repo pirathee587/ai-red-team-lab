@@ -8,6 +8,8 @@ on:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    env:
+      OLLAMA_MODEL: ci-synthetic-model
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
