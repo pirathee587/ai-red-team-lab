@@ -20,7 +20,7 @@ Do not store a real secret in a fixture, snapshot, example, frontend environment
 | Setting | Current default/example | Classification and boundary |
 |---|---|---|
 | `APP_ENV` | `development` | Local backend setting; avoid returning deployment internals beyond the current health response's environment string. |
-| `BACKEND_HOST` | `0.0.0.0` in Compose | Container bind address; current API has no auth, so keep network exposure limited to the developer machine/trusted local network. |
+| `BACKEND_HOST` | `127.0.0.1` for local execution; Compose explicitly sets `0.0.0.0` inside its container | Local execution binds only to loopback. Compose publishes the backend port on host loopback only; the container bind is required for Docker's host-published port to reach it. |
 | `BACKEND_PORT` | `8000` | Local published API port. |
 | `SUPABASE_DATABASE_URL` | Empty unless configured | Backend-only secret; SQLAlchemy connection to managed Supabase PostgreSQL. Use TLS (`sslmode=require` in example) and least privilege. |
 | `SUPABASE_URL` | Project URL placeholder | Backend configuration; do not treat as a credential. Not currently used by application routes. |
@@ -62,6 +62,8 @@ Record the effective non-secret configuration snapshot, tool version, and model 
 ## Timeouts, scan limits, logging, and retention
 
 The existing setting is `OLLAMA_REQUEST_TIMEOUT=60`; the foundation does not yet enforce scanner budgets or evidence cleanup. Future implementation must define independent connect/read/total timeouts for each upstream dependency and bounded retries. Scan limits should include maximum duration, requests/cases/turns, concurrency, prompt and response size, and total artifact size. Enforce limits in the backend, not only in the UI or tool configuration.
+
+Local FastAPI execution binds to `127.0.0.1` by default. Docker Compose sets the container's `BACKEND_HOST` to `0.0.0.0` so the frontend/host-published port can reach it, but publishes that port only on `127.0.0.1` of the host. A custom non-local host must be an explicit `BACKEND_HOST` setting and requires a deliberate network/security review.
 
 Logs should use a request ID and include lifecycle events, component, safe error code, and elapsed time. Do not log authorization headers, database URLs/passwords, full prompts, complete model outputs, or raw scanner payloads. If diagnostic content is necessary, redact and size-limit it.
 
