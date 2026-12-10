@@ -29,9 +29,11 @@ cd backend
 ../backend/.venv/bin/python -m app
 ```
 
-Health check: `http://localhost:8000/api/v1/health`. OpenAPI UI: `http://localhost:8000/docs`.
+The service binds to `127.0.0.1:8000` by default. Health: `http://127.0.0.1:8000/api/v1/health` returns `{"status":"ok","environment":"development"}`. Readiness: `http://127.0.0.1:8000/api/v1/ready` returns `{"status":"ready","database":"not_checked","ollama":"not_checked"}`; external dependencies are not probed. OpenAPI UI: `http://127.0.0.1:8000/docs`.
 
 Run backend tests from the repository root with `make backend-test`.
+
+See [backend development](docs/setup/backend.md) for environment variables, CORS configuration, logs, checks, and explicit host binding.
 
 ### Frontend
 
@@ -51,7 +53,7 @@ After copying `.env.example` to `.env`:
 docker compose up --build
 ```
 
-The API is at `http://localhost:8000`; the dashboard is at `http://localhost:4200`. Set `FRONTEND_API_URL` to the browser-reachable API base URL before building the frontend image. Compose does not start PostgreSQL or Ollama.
+The API is at `http://127.0.0.1:8000`; the dashboard is at `http://localhost:4200`. Compose binds the backend to `0.0.0.0` inside its container and publishes it only on host loopback. Set `FRONTEND_API_URL` to the browser-reachable API base URL before building the frontend image. Compose does not start PostgreSQL or Ollama.
 
 ### Ollama networking
 

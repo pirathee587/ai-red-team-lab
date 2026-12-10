@@ -6,7 +6,8 @@ from app.core.config import get_settings
 def main() -> None:
     settings = get_settings()
     uvicorn.run(
-        "app.main:app",
+        "app.main:create_app",
+        factory=True,
         host=settings.backend_host,
         port=settings.backend_port,
         reload=settings.app_env == "development",

@@ -1,31 +1,131 @@
 import logging
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
+from uuid import UUID, uuid4
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.responses import JSONResponse
 
 from app.api.v1.router import api_router
+from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
+from app.core.request_context import request_id_context
+from app.schemas.health import ErrorDetail, ErrorResponse
 
 
-@asynccontextmanager
-async def lifespan(_: FastAPI):
-    configure_logging()
-    yield
+def _timestamp() -> str:
+    return datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
 
-app = FastAPI(title="AI Red-Team Lab API", version="0.1.0", lifespan=lifespan)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:4200", "http://127.0.0.1:4200"],
-    allow_credentials=False,
-    allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["Content-Type", "Authorization"],
-)
-app.include_router(api_router, prefix="/api/v1")
+def _error_response(
+    request_id: str,
+    *,
+    error_code: str,
+    message: str,
+    details: list[ErrorDetail] | None = None,
+    status_code: int,
+) -> JSONResponse:
+    body = ErrorResponse(
+        error_code=error_code,
+        message=message,
+        details=details or [],
+        request_id=request_id,
+        timestamp=_timestamp(),
+    )
+    return JSONResponse(status_code=status_code, content=body.model_dump(mode="json"))
 
 
-@app.get("/", include_in_schema=False)
-def root() -> dict[str, str]:
-    logging.getLogger(__name__).info("Root endpoint requested")
-    return {"service": "ai-red-team-lab-api", "status": "ok"}
+def _request_id(request: Request) -> str:
+    return getattr(request.state, "request_id", str(uuid4()))
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Build an application instance with explicit, testable configuration."""
+    app_settings = settings or get_settings()
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        configure_logging()
+        yield
+
+    application = FastAPI(
+        title="AI Red-Team Lab API",
+        version="0.1.0",
+        lifespan=lifespan,
+    )
+    application.state.settings = app_settings
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=list(app_settings.cors_allowed_origins),
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Content-Type", "Authorization", "X-Request-ID"],
+    )
+
+    @application.middleware("http")
+    async def request_context_middleware(request: Request, call_next):
+        incoming_id = request.headers.get("X-Request-ID", "")
+        try:
+            request_id = str(UUID(incoming_id))
+        except (ValueError, AttributeError):
+            request_id = str(uuid4())
+
+        request.state.request_id = request_id
+        context_token = request_id_context.set(request_id)
+        try:
+            try:
+                response = await call_next(request)
+            except Exception:  # noqa: BLE001 - sanitize all unexpected request failures
+                logging.getLogger(__name__).error("Unhandled request exception")
+                response = _error_response(
+                    request_id,
+                    error_code="internal_error",
+                    message="An unexpected error occurred.",
+                    status_code=500,
+                )
+            response.headers["X-Request-ID"] = request_id
+            return response
+        finally:
+            request_id_context.reset(context_token)
+
+    @application.exception_handler(RequestValidationError)
+    async def validation_error_handler(
+        request: Request, exception: RequestValidationError
+    ) -> JSONResponse:
+        details = [
+            ErrorDetail(
+                field=".".join(str(part) for part in error["loc"]),
+                reason="Invalid or missing value.",
+            )
+            for error in exception.errors()
+        ]
+        return _error_response(
+            _request_id(request),
+            error_code="validation_error",
+            message="The request did not match the required schema.",
+            details=details,
+            status_code=422,
+        )
+
+    @application.exception_handler(StarletteHTTPException)
+    async def http_error_handler(
+        request: Request, exception: StarletteHTTPException
+    ) -> JSONResponse:
+        messages = {404: "Resource not found.", 405: "Method not allowed."}
+        return _error_response(
+            _request_id(request),
+            error_code="http_error",
+            message=messages.get(exception.status_code, "The request could not be completed."),
+            status_code=exception.status_code,
+        )
+
+    application.include_router(api_router, prefix="/api/v1")
+
+    @application.get("/", include_in_schema=False)
+    def root() -> dict[str, str]:
+        return {"service": "ai-red-team-lab-api", "status": "ok"}
+
+    return application

@@ -1,6 +1,6 @@
 # Versioned API contract
 
-**Status:** Proposed contract for `/api/v1`. Only `GET /api/v1/health` is currently implemented. The remaining endpoints below are proposals and must not be treated as available until implemented and verified against generated FastAPI OpenAPI.
+**Status:** Contract for `/api/v1`. `GET /api/v1/health` and `GET /api/v1/ready` are implemented. The chat, scans, findings, and reports endpoints below remain proposals and must not be treated as available until implemented and verified against generated FastAPI OpenAPI.
 
 ## Contract conventions
 
@@ -10,6 +10,7 @@
 - Proposed authorization: a future authenticated operator/developer identity with read permission for retrieval and scan permission for creation. No authentication is implemented today; current deployment is development-only. The implemented health endpoint is unauthenticated.
 - All request values are untrusted. Validate UUID syntax, bounds, enums, target authorization, tool selection, and configuration on the server.
 - API errors use the common envelope below. Never include credentials, internal secrets, stack traces, SQL connection strings, or unsanitized sensitive tool output.
+- The implemented middleware accepts a syntactically valid UUID `X-Request-ID`, normalizes it, or generates a new UUID when absent/invalid. It returns the chosen ID in the `X-Request-ID` response header and includes the same ID in error bodies.
 
 ## Common schemas
 
@@ -157,6 +158,15 @@ Raw Promptfoo/Garak/PyRIT output remains a separate artifact referenced by `raw_
 - **Authorization:** Currently public and unauthenticated; return no sensitive configuration.
 - **Request:** No body or required parameters.
 - **Response (200):** `{"status":"ok","environment":"development"}`. Both fields are required strings under the current Pydantic response model.
+- **Errors:** `500` only for an unexpected server failure; do not expose traceback.
+
+### `GET /api/v1/ready`
+
+- **Purpose:** Report whether this API process is ready to serve its currently implemented workload.
+- **Implementation state:** Implemented in `backend/app/api/v1/routes/health.py`.
+- **Authorization:** Public and unauthenticated; response contains no secret or dependency address.
+- **Request:** No body or required parameters.
+- **Response (200):** `{"status":"ready","database":"not_checked","ollama":"not_checked"}`. This means the API process can serve the foundation endpoints. Database and Ollama are explicitly not checked; readiness makes no claim that they are available.
 - **Errors:** `500` only for an unexpected server failure; do not expose traceback.
 
 ### `POST /api/v1/chat`
@@ -399,4 +409,4 @@ Response `202 Accepted`:
 
 ## OpenAPI direction and implementation status
 
-FastAPI currently generates OpenAPI for `GET /api/v1/health`; `/docs` and `/openapi.json` are available when the development server runs. That route's current response schema is `{status: string, environment: string}` and it does not test downstream dependencies. The root `/` response exists but is excluded from OpenAPI. All other routes and schemas in this contract are proposed and should be added to FastAPI models/routes before clients rely on them. Keep generated OpenAPI as the implementation source of truth and compare it to this document in a future implementation issue.
+FastAPI currently generates OpenAPI for `GET /api/v1/health` and `GET /api/v1/ready`; `/docs` and `/openapi.json` are available when the development server runs. Health returns `{status: "ok", environment: string}` and readiness returns `{status: "ready", database: "not_checked", ollama: "not_checked"}`. Neither route tests downstream dependencies. The root `/` response exists but is excluded from OpenAPI. Chat, scan, finding, and report routes remain proposed. Keep generated OpenAPI as the implementation source of truth and compare it to this document when those APIs are implemented.

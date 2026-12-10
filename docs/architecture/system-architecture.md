@@ -40,7 +40,7 @@ flowchart TD
   ORM --> DB[(Supabase PostgreSQL)]
 ```
 
-The diagram describes the target design. In the current code, FastAPI mounts `/api/v1/health`; the root `/` endpoint is also present but excluded from OpenAPI. The database engine is configured from `SUPABASE_DATABASE_URL`. No chat, scan, finding, or report route is implemented.
+The diagram describes the target design. In the current code, FastAPI mounts `/api/v1/health` and `/api/v1/ready`; the root `/` endpoint is also present but excluded from OpenAPI. Readiness reports the API process state and marks database/Ollama as `not_checked`. The database engine is configured from `SUPABASE_DATABASE_URL`. No chat, scan, finding, or report route is implemented.
 
 ## Component boundaries
 
@@ -91,7 +91,7 @@ Trust levels: **T1** is an operator-controlled local component; **T2** is a back
 | Evaluation tool → chatbot | Restrict destination to explicit authorized local targets, deny redirects/egress outside the allowlist, and apply request/turn/concurrency budgets. Synthetic inputs only; retain provenance. |
 | Local development → external services | Supabase and package/model registries are external dependencies. Use TLS where supported, reviewed sources, and minimal credentials. Scanner target policy is separate from service connectivity and must block arbitrary Internet targets. |
 
-The current API has no authentication or authorization and binds to `0.0.0.0` in the backend container. Keep it in a developer-controlled environment; do not expose it to an untrusted network. Authentication, authorization, target allowlisting, and scanner budget enforcement are not implemented by this documentation change.
+The current API has no authentication or authorization. Local execution binds to `127.0.0.1`; Docker Compose binds inside the container to `0.0.0.0` but publishes its port only on host loopback. Keep it in a developer-controlled environment; do not expose it to an untrusted network. Authentication, authorization, target allowlisting, and scanner budget enforcement are not implemented by this issue.
 
 ## Network and deployment model
 
