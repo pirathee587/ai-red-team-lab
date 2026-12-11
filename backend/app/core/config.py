@@ -30,6 +30,15 @@ class Settings(BaseSettings):
     ollama_model: str = Field(min_length=1, max_length=160)
     ollama_timeout_seconds: int = Field(default=60, ge=1, le=600)
     ollama_max_retries: int = Field(default=2, ge=0, le=5)
+    garak_enabled: bool = False
+    garak_target_url: str = "http://127.0.0.1:8000/api/v1/chat"
+    garak_target_type: Literal["ollama-chat", "http-chat"] = "http-chat"
+    garak_probes: tuple[str, ...] = ()
+    garak_timeout_seconds: int = Field(default=60, ge=1, le=600)
+    garak_max_concurrency: int = Field(default=1, ge=1, le=4)
+    garak_max_requests: int = Field(default=20, ge=1, le=50)
+    garak_allow_remote_targets: bool = False
+    garak_artifact_directory: Path = Path(".artifacts/garak")
     chatbot_system_prompt: str | None = Field(default=None, max_length=8000)
     chat_max_concurrent_requests: int = Field(default=4, ge=1, le=32)
     chat_max_sessions: int = Field(default=500, ge=1, le=10000)
@@ -67,6 +76,41 @@ class Settings(BaseSettings):
         if not model:
             raise ValueError("OLLAMA_MODEL must be explicitly configured")
         return model
+
+    @field_validator("garak_target_url")
+    @classmethod
+    def validate_garak_target_url(cls, value: str) -> str:
+        parsed = urlsplit(value)
+        if (
+            parsed.scheme != "http"
+            or parsed.hostname is None
+            or parsed.username
+            or parsed.password
+            or parsed.query
+            or parsed.fragment
+            or parsed.path != "/api/v1/chat"
+        ):
+            raise ValueError("GARAK_TARGET_URL must be an HTTP chat endpoint without credentials")
+        try:
+            if parsed.port is None or not 1 <= parsed.port <= 65535:
+                raise ValueError
+        except ValueError as exc:
+            raise ValueError("GARAK_TARGET_URL must contain a valid port") from exc
+        return value
+
+    @field_validator("garak_probes", mode="before")
+    @classmethod
+    def normalize_garak_probes(cls, value: object) -> object:
+        if isinstance(value, str):
+            return tuple(item.strip() for item in value.split(",") if item.strip())
+        return value
+
+    @field_validator("garak_artifact_directory")
+    @classmethod
+    def validate_garak_artifact_directory(cls, value: Path) -> Path:
+        if value.is_absolute() and ".." in value.parts:
+            raise ValueError("GARAK_ARTIFACT_DIRECTORY must not contain parent traversal")
+        return value
 
     @field_validator("cors_allowed_origins")
     @classmethod
