@@ -30,6 +30,11 @@ class Settings(BaseSettings):
     ollama_model: str = Field(min_length=1, max_length=160)
     ollama_timeout_seconds: int = Field(default=60, ge=1, le=600)
     ollama_max_retries: int = Field(default=2, ge=0, le=5)
+    chatbot_system_prompt: str | None = Field(default=None, max_length=8000)
+    chat_max_concurrent_requests: int = Field(default=4, ge=1, le=32)
+    chat_max_sessions: int = Field(default=500, ge=1, le=10000)
+    chat_session_ttl_seconds: int = Field(default=3600, ge=60, le=86400)
+    chat_rate_limit_per_minute: int = Field(default=30, ge=1, le=600)
 
     @field_validator("ollama_base_url")
     @classmethod

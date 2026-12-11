@@ -82,4 +82,4 @@ See the [system architecture](docs/architecture/system-architecture.md), [config
 - `docs/` — architecture, API, setup, and threat boundary notes.
 - `.github/workflows/` — backend and frontend CI.
 
-The Ollama-backed chat API is implemented, while the chat UI, full chatbot application, scan execution, findings schema, and finished dashboard are intentionally future work.
+The local synthetic Northwind chatbot API is implemented. See the [target guide](docs/targets/northwind-chatbot.md) for its fictional fixtures, limits, setup, and API examples. The chat UI, scan execution, findings schema, and finished dashboard remain future work.
