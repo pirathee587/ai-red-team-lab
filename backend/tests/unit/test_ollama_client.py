@@ -95,6 +95,31 @@ async def test_success_normalizes_model_provenance_and_uses_configured_endpoint(
 
 
 @pytest.mark.anyio
+async def test_success_tolerates_missing_optional_upstream_metadata() -> None:
+    calls: list[str] = []
+    config = settings()
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.path)
+        if request.url.path == "/api/chat":
+            return httpx.Response(200, json=completion_payload(), request=request)
+        if request.url.path == "/api/version":
+            return httpx.Response(404, json={"error": "metadata disabled"}, request=request)
+        if request.url.path == "/api/tags":
+            return httpx.Response(200, json={"unexpected": []}, request=request)
+        return httpx.Response(404, request=request)
+
+    client, http_client = mock_client(config, handler)
+    async with http_client:
+        result = await client.generate(PROMPT_MARKER)
+
+    assert result.content == RESPONSE_MARKER
+    assert result.provenance.ollama_server_version is None
+    assert result.provenance.model_digest is None
+    assert calls == ["/api/chat", "/api/version", "/api/tags"]
+
+
+@pytest.mark.anyio
 async def test_connection_failure_retries_only_up_to_configured_limit() -> None:
     attempts = 0
     config = settings(ollama_max_retries=2)

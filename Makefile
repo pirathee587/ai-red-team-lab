@@ -1,10 +1,10 @@
 .DEFAULT_GOAL := help
 PYTHON ?= python3.12
 
-.PHONY: help backend-install backend-dev backend-test frontend-install frontend-dev frontend-build compose-up compose-down
+.PHONY: help backend-install backend-dev backend-test backend-coverage frontend-install frontend-dev frontend-build compose-up compose-down
 
 help:
-	@printf '%s\n' 'Targets: backend-install backend-dev backend-test frontend-install frontend-dev frontend-build compose-up compose-down'
+	@printf '%s\n' 'Targets: backend-install backend-dev backend-test backend-coverage frontend-install frontend-dev frontend-build compose-up compose-down'
 
 backend-install:
 	$(PYTHON) -m venv backend/.venv
@@ -15,6 +15,10 @@ backend-dev:
 
 backend-test:
 	cd backend && ../backend/.venv/bin/pytest
+
+backend-coverage:
+	cd backend && ../backend/.venv/bin/coverage run -m pytest
+	cd backend && ../backend/.venv/bin/coverage report
 
 frontend-install:
 	cd frontend && npm install

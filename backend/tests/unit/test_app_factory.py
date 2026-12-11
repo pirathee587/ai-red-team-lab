@@ -1,5 +1,6 @@
 import json
 import logging
+from unittest.mock import AsyncMock
 from uuid import UUID
 
 import pytest
@@ -237,3 +238,25 @@ def test_production_requires_explicit_cors_origins() -> None:
         api_access_token="dummy-local-token",
     )
     assert configured.cors_allowed_origins == ("https://dashboard.example.test",)
+
+
+def test_application_factory_rejects_invalid_environment_before_startup(monkeypatch) -> None:
+    monkeypatch.delenv("OLLAMA_MODEL", raising=False)
+    monkeypatch.setattr("app.main.get_settings", lambda: load_settings(_env_file=None))
+
+    with pytest.raises(SettingsConfigurationError, match="ollama_model"):
+        create_app()
+
+
+@pytest.mark.anyio
+async def test_application_lifespan_closes_its_ollama_client(monkeypatch) -> None:
+    monkeypatch.setattr("app.main.configure_logging", lambda: None)
+    application = create_app(make_settings())
+    client = application.state.ollama_client
+    close = AsyncMock()
+    monkeypatch.setattr(client, "aclose", close)
+
+    async with application.router.lifespan_context(application):
+        assert application.state.ollama_client is client
+
+    close.assert_awaited_once()
