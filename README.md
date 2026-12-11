@@ -71,6 +71,10 @@ Only test your local chatbot or explicitly authorized environments. Use fictiona
 
 See the [threat model](docs/threat-model/threat-model.md) and [security testing policy](docs/threat-model/security-testing-policy.md) for assets, risks, authorized scope, data handling, and stop procedures.
 
+See [synthetic protected-data fixture guidance](docs/testing/synthetic-data-fixtures.md) for
+the versioned test dataset and loader, and [protected-data boundaries](docs/security/protected-data-boundaries.md)
+for classifications and expected disclosure decisions.
+
 See the [system architecture](docs/architecture/system-architecture.md), [configuration and network boundaries](docs/architecture/configuration-and-network-boundaries.md), and [API contract](docs/api/api-contract.md) for target component flows, trust boundaries, and versioned API schemas. Health, readiness, and the authenticated chat endpoint are implemented; scan, finding, and report routes remain proposals.
 
 ## Project structure

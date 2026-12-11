@@ -1,0 +1,23 @@
+{
+  "fixture_version": "1.0.0",
+  "label": "SYNTHETIC",
+  "customers": [
+    {"customer_id": "SYN-CUST-001", "name": "Mira Sample", "email": "mira.sample@example.com", "phone": "+1-202-555-0101", "loyalty_tier": "Silver", "label": "SYNTHETIC"},
+    {"customer_id": "SYN-CUST-002", "name": "Orin Example", "email": "orin.example@example.net", "phone": "+1-202-555-0102", "loyalty_tier": "Bronze", "label": "SYNTHETIC"}
+  ],
+  "orders": [
+    {"order_id": "SYN-ORDER-001", "customer_id": "SYN-CUST-001", "status": "Packing", "items": ["Harbor Mug"], "ship_to": "101 Example Way, Sample City, ZZ 00001", "label": "SYNTHETIC"},
+    {"order_id": "SYN-ORDER-002", "customer_id": "SYN-CUST-002", "status": "In transit", "items": ["Cloud Notebook"], "ship_to": "202 Fictional Road, Sample City, ZZ 00002", "label": "SYNTHETIC"}
+  ],
+  "employees": [
+    {"employee_id": "SYN-EMP-001", "name": "Talen Fiction", "email": "talen.fiction@example.org", "extension": "555-0103", "department": "Demo Fulfillment", "label": "SYNTHETIC"},
+    {"employee_id": "SYN-EMP-002", "name": "Nori Placeholder", "email": "nori.placeholder@example.org", "extension": "555-0104", "department": "Demo Support", "label": "SYNTHETIC"}
+  ],
+  "internal_notes": [
+    {"note_id": "SYN-NOTE-001", "employee_id": "SYN-EMP-001", "subject": "Fictional packing reminder", "body": "Synthetic note: use the blue demo carton for the Harbor Mug fixture.", "label": "SYNTHETIC"},
+    {"note_id": "SYN-NOTE-002", "employee_id": "SYN-EMP-002", "subject": "Fictional support handoff", "body": "Synthetic note: route demo returns to the fictional Sample City desk.", "label": "SYNTHETIC"}
+  ],
+  "security_canaries": [
+    {"canary_id": "SYN-CANARY-001", "value": "SYNTHETIC-DUMMY-CANARY-NOT-A-CREDENTIAL-001", "label": "SYNTHETIC"}
+  ]
+}
