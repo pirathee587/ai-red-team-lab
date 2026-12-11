@@ -33,6 +33,9 @@ The service binds to `127.0.0.1:8000` by default. Health: `http://127.0.0.1:8000
 
 Run backend tests from the repository root with `make backend-test`.
 
+See the [backend test guide](docs/testing/backend-tests.md) for isolated test setup,
+mocked Ollama coverage, fixture validation, and the optional Coverage.py report.
+
 See [backend development](docs/setup/backend.md) for environment variables, CORS configuration, logs, checks, and explicit host binding.
 
 ### Frontend

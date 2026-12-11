@@ -22,7 +22,9 @@ jobs:
         working-directory: backend
       - run: pip-audit -r requirements-dev.txt
         working-directory: backend
-      - run: python -m pytest
+      - run: coverage run -m pytest
+        working-directory: backend
+      - run: coverage report
         working-directory: backend
 
   frontend:
