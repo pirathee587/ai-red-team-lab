@@ -39,6 +39,9 @@ mocked Ollama coverage, fixture validation, and the optional Coverage.py report.
 See the [Promptfoo evaluation guide](docs/evaluation/promptfoo.md) for bounded local
 chatbot evaluations, synthetic cases, redaction, and result summaries.
 
+See the [Garak evaluation guide](docs/evaluation/garak.md) for the disabled-by-default,
+bounded model-level scanner adapter and local target restrictions.
+
 See [backend development](docs/setup/backend.md) for environment variables, CORS configuration, logs, checks, and explicit host binding.
 
 ### Frontend
