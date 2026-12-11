@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -121,7 +122,13 @@ class OllamaClient:
             except (httpx.HTTPError, ValueError, TypeError):
                 self._model_digest = None
 
-    async def generate(self, prompt: str) -> OllamaCompletion:
+    async def generate(
+        self,
+        prompt: str,
+        *,
+        system_prompt: str | None = None,
+        history: Sequence[dict[str, str]] = (),
+    ) -> OllamaCompletion:
         started_at = datetime.now(UTC)
         started_clock = time.monotonic()
         retry_count = 0
@@ -133,7 +140,12 @@ class OllamaClient:
                         "/api/chat",
                         json={
                             "model": self._settings.ollama_model,
-                            "messages": [{"role": "user", "content": prompt}],
+                            "messages": (
+                                ([{"role": "system", "content": system_prompt}]
+                                 if system_prompt is not None else [])
+                                + list(history)
+                                + [{"role": "user", "content": prompt}]
+                            ),
                             "stream": False,
                         },
                     )

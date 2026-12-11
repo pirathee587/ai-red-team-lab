@@ -272,8 +272,8 @@ async def test_chat_endpoint_uses_contract_auth_and_returns_provenance() -> None
 
     assert response.status_code == 200
     body = response.json()
-    UUID(body["conversation_id"])
-    UUID(body["message_id"])
+    UUID(body["session_id"])
+    UUID(body["request_id"])
     assert body["reply"] == RESPONSE_MARKER
     assert body["provenance"]["model_digest"] == "sha256:synthetic-digest"
     assert response.headers["x-request-id"]
@@ -315,7 +315,7 @@ async def test_chat_endpoint_rejects_invalid_token_before_model_request() -> Non
 @pytest.mark.anyio
 async def test_chat_endpoint_maps_ollama_errors_to_contract_envelope() -> None:
     class FailedClient:
-        async def generate(self, prompt: str):
+        async def generate(self, prompt: str, **kwargs):
             raise OllamaClientError("ollama_timeout", "The Ollama request timed out.", 504)
 
     application = create_app(settings())

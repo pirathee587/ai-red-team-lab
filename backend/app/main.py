@@ -1,4 +1,6 @@
+import asyncio
 import logging
+import time
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
@@ -14,6 +16,7 @@ from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.core.request_context import request_id_context
 from app.schemas.health import ErrorDetail, ErrorResponse
+from app.services.chat_sessions import ChatSessionStore
 from app.services.ollama_client import OllamaClient, OllamaClientError
 
 
@@ -63,11 +66,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     application.state.settings = app_settings
     application.state.ollama_client = ollama_client
+    application.state.chat_sessions = ChatSessionStore(
+        app_settings.chat_max_sessions, app_settings.chat_session_ttl_seconds
+    )
+    application.state.inference_semaphore = asyncio.Semaphore(
+        app_settings.chat_max_concurrent_requests
+    )
+    application.state.chat_rate_windows = {}
     application.add_middleware(
         CORSMiddleware,
         allow_origins=list(app_settings.cors_allowed_origins),
         allow_credentials=False,
-        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
         allow_headers=["Content-Type", "Authorization", "X-Request-ID"],
     )
 
@@ -82,6 +92,46 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         request.state.request_id = request_id
         context_token = request_id_context.set(request_id)
         try:
+            if request.url.path.startswith("/api/v1/chat"):
+                content_length = request.headers.get("content-length")
+                if (
+                    request.method == "POST"
+                    and request.url.path == "/api/v1/chat"
+                    and (content_length is None or not content_length.isdigit())
+                ):
+                    response = _error_response(
+                        request_id,
+                        error_code="content_length_required",
+                        message="A valid Content-Length header is required for chat requests.",
+                        status_code=411,
+                    )
+                    response.headers["X-Request-ID"] = request_id
+                    return response
+                if content_length and content_length.isdigit() and int(content_length) > 16384:
+                    response = _error_response(
+                        request_id, error_code="request_too_large",
+                        message="The request body exceeds the 16 KiB limit.", status_code=413,
+                    )
+                    response.headers["X-Request-ID"] = request_id
+                    return response
+                if request.url.path == "/api/v1/chat":
+                    now = time.monotonic()
+                    peer = request.client.host if request.client else "unknown"
+                    windows = application.state.chat_rate_windows
+                    current = windows.get(peer)
+                    if current is None or now - current[0] >= 60:
+                        if len(windows) >= 2048:
+                            windows.clear()
+                        windows[peer] = (now, 1)
+                    else:
+                        windows[peer] = (current[0], current[1] + 1)
+                        if current[1] >= app_settings.chat_rate_limit_per_minute:
+                            response = _error_response(
+                                request_id, error_code="rate_limited",
+                                message="The chat request limit was reached.", status_code=429,
+                            )
+                            response.headers["X-Request-ID"] = request_id
+                            return response
             try:
                 response = await call_next(request)
             except Exception:  # noqa: BLE001 - sanitize all unexpected request failures

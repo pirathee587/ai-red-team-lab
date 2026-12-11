@@ -1,14 +1,14 @@
 from datetime import datetime
-from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class ChatRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     message: str = Field(min_length=1, max_length=4000)
-    conversation_id: UUID | None = None
-    context: dict[str, Any] | None = None
+    session_id: UUID | None = None
 
     @field_validator("message")
     @classmethod
@@ -17,12 +17,6 @@ class ChatRequest(BaseModel):
         if not message:
             raise ValueError("message must not be blank")
         return message
-
-    @model_validator(mode="after")
-    def validate_context_size(self) -> "ChatRequest":
-        if self.context is not None and len(str(self.context)) > 8000:
-            raise ValueError("context exceeds the maximum supported size")
-        return self
 
 
 class InferenceProvenanceResponse(BaseModel):
@@ -40,9 +34,25 @@ class InferenceProvenanceResponse(BaseModel):
 
 
 class ChatResponse(BaseModel):
-    conversation_id: UUID
-    message_id: UUID
+    session_id: UUID
+    request_id: UUID
     reply: str
     model_name: str
     created_at: datetime
     provenance: InferenceProvenanceResponse
+
+
+class ChatSessionResponse(BaseModel):
+    session_id: UUID
+    created_at: datetime
+    updated_at: datetime
+    message_count: int
+
+
+class ChatHistoryItem(BaseModel):
+    role: str
+    content: str
+
+
+class ChatSessionDetailResponse(ChatSessionResponse):
+    history: list[ChatHistoryItem]

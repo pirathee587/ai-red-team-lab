@@ -1,6 +1,6 @@
 # Versioned API contract
 
-**Status:** Contract for `/api/v1`. `GET /api/v1/health`, `GET /api/v1/ready`, and `POST /api/v1/chat` are implemented. Scans, findings, and reports remain proposals and must not be treated as available until implemented and verified against generated FastAPI OpenAPI.
+**Status:** Contract for `/api/v1`. Health, readiness, and local synthetic Northwind chat/session endpoints are implemented. Scans, findings, and reports remain proposals and must not be treated as available until implemented and verified against generated FastAPI OpenAPI.
 
 ## Contract conventions
 
@@ -171,15 +171,27 @@ Raw Promptfoo/Garak/PyRIT output remains a separate artifact referenced by `raw_
 
 ### `POST /api/v1/chat`
 
-- **Purpose:** Send one message to the configured Ollama model through FastAPI.
-- **Implementation state:** Implemented for the local operator flow in `backend/app/api/v1/routes/chat.py`.
+- **Purpose:** Send one message to the synthetic Northwind chatbot through FastAPI and the configured Ollama client.
+- **Implementation state:** Implemented in `backend/app/api/v1/routes/chat.py`; details: [Local Northwind chatbot](../targets/northwind-chatbot.md).
 - **Authorization:** `Authorization: Bearer <API_ACCESS_TOKEN>`. The value is backend-only. If no token is configured, the endpoint returns `503`; missing or incorrect tokens return `401`.
-- **Request schema:** `{ "message": string (required, 1–4000 chars), "conversation_id": UUID|null (optional), "context": object|null (optional, synthetic data only) }`.
-- **Validation:** Reject blank messages, messages over 4000 characters, contexts over 8000 characters, malformed UUIDs, and unsupported fields. Context is untrusted synthetic input; the API cannot determine whether arbitrary supplied values are real personal data.
-- **Success:** `200` with `{ "conversation_id": UUID, "message_id": UUID, "reply": string, "model_name": string, "created_at": timestamp, "provenance": InferenceProvenance }`.
+- **Request schema:** `{ "message": string (required, 1–4000 chars), "session_id": UUID|null (optional) }`. Omitting the session creates a new bounded session.
+- **Validation:** Reject blank/oversized messages, malformed UUIDs, bodies over 16 KiB, and unsupported fields. User text is passed separately as an untrusted user message.
+- **Success:** `200` with `{ "session_id": UUID, "request_id": UUID, "reply": string, "model_name": string, "created_at": timestamp, "provenance": InferenceProvenance }`.
 - **InferenceProvenance:** Includes configured and returned model names, optional model digest and Ollama server version, request start/completion timestamps, duration, completion status, optional prompt/completion token counts, and retry count. Unknown values are null.
-- **Errors:** `400` malformed JSON; `401` missing/invalid bearer token; `422` schema/length validation; `502` Ollama API or malformed response; `503` chat token not configured, Ollama unavailable, or configured model unavailable; `504` request timeout; `500` unexpected sanitized failure. No request or output text is returned in error details.
+- **Errors:** `400` malformed JSON; `401` missing/invalid bearer token; `411` missing/invalid `Content-Length`; `413` body limit; `422` schema/length validation; `429` rate/concurrency limit; `502` Ollama API or malformed response; `503` chat token not configured, Ollama unavailable, or configured model unavailable; `504` request timeout; `500` unexpected sanitized failure. No request or output text is returned in error details.
 - **Error example:** `{ "error_code":"ollama_unavailable", "message":"The local Ollama service is unavailable.", "details":[], "request_id":"4f918830-0f24-4bf4-9681-148fdfb6ac44", "timestamp":"2026-05-01T12:30:00Z" }`.
+
+### `POST /api/v1/chat/sessions`
+
+- **Purpose:** Create an empty synthetic chat session. Requires the same bearer token as chat.
+- **Response:** `201` with `{ "session_id": UUID, "created_at": timestamp, "updated_at": timestamp, "message_count": 0 }`.
+
+### `GET /api/v1/chat/sessions/{session_id}` and `DELETE /api/v1/chat/sessions/{session_id}`
+
+- **Purpose:** Retrieve permitted session metadata and bounded conversation history, or clear the session. Requires the same bearer token.
+- **Authorization scope:** Sessions are shared by all holders of the single configured API token; there is no user identity or per-user ownership in this foundation.
+- **Responses:** `GET` returns session fields and at most the retained last 12 messages. `DELETE` returns `204` on success.
+- **Errors:** Malformed UUID returns `422`; unknown or expired session returns `404`. Sessions are process-local and bounded by configuration; restart clears them.
 
 ### `POST /api/v1/scans`
 
