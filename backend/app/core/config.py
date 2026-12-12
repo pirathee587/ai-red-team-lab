@@ -39,6 +39,13 @@ class Settings(BaseSettings):
     garak_max_requests: int = Field(default=20, ge=1, le=50)
     garak_allow_remote_targets: bool = False
     garak_artifact_directory: Path = Path(".artifacts/garak")
+    pyrit_enabled: bool = False
+    pyrit_max_iterations: int = Field(default=1, ge=1, le=5)
+    pyrit_max_turns: int = Field(default=4, ge=1, le=8)
+    pyrit_max_requests: int = Field(default=8, ge=1, le=20)
+    pyrit_timeout_seconds: int = Field(default=60, ge=1, le=600)
+    pyrit_max_concurrency: int = Field(default=1, ge=1, le=2)
+    pyrit_artifact_directory: Path = Path(".artifacts/pyrit")
     chatbot_system_prompt: str | None = Field(default=None, max_length=8000)
     chat_max_concurrent_requests: int = Field(default=4, ge=1, le=32)
     chat_max_sessions: int = Field(default=500, ge=1, le=10000)
