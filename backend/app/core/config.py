@@ -23,6 +23,10 @@ class Settings(BaseSettings):
         "http://127.0.0.1:4200",
     )
     supabase_database_url: SecretStr | None = None
+    database_url: SecretStr | None = None
+    database_pool_size: int = Field(default=5, ge=1, le=20)
+    database_max_overflow: int = Field(default=5, ge=0, le=20)
+    database_pool_timeout: int = Field(default=30, ge=1, le=120)
     supabase_url: str | None = None
     supabase_anon_key: SecretStr | None = None
     api_access_token: SecretStr | None = None
