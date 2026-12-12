@@ -42,6 +42,9 @@ chatbot evaluations, synthetic cases, redaction, and result summaries.
 See the [Garak evaluation guide](docs/evaluation/garak.md) for the disabled-by-default,
 bounded model-level scanner adapter and local target restrictions.
 
+See the [PyRIT evaluation guide](docs/evaluation/pyrit.md) for bounded multi-turn
+orchestration against the synthetic local chatbot.
+
 See [backend development](docs/setup/backend.md) for environment variables, CORS configuration, logs, checks, and explicit host binding.
 
 ### Frontend
