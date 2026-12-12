@@ -6,7 +6,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.persistence import (
@@ -36,7 +36,11 @@ def sanitize_summary(value: dict[str, Any]) -> dict[str, Any]:
     """Keep only bounded JSON-safe summaries and drop sensitive keys recursively."""
     def clean(item: Any) -> Any:
         if isinstance(item, dict):
-            return {str(key): clean(val) for key, val in item.items() if str(key).lower() not in _SENSITIVE_KEYS}
+            return {
+                str(key): clean(val)
+                for key, val in item.items()
+                if not any(token in str(key).lower() for token in _SENSITIVE_KEYS)
+            }
         if isinstance(item, list):
             return [clean(value) for value in item[:50]]
         if isinstance(item, (str, int, float, bool)) or item is None:
@@ -148,3 +152,82 @@ def list_findings(session: Session, *, owner_id: str, page: int = 1, page_size: 
     if status:
         statement = statement.where(FindingRecord.status == status)
     return list(session.scalars(statement).unique().all())
+
+
+def get_run(session: Session, *, run_id: uuid.UUID, owner_id: str) -> AssessmentRun | None:
+    return session.scalar(
+        select(AssessmentRun).where(AssessmentRun.id == run_id, AssessmentRun.owner_id == owner_id)
+    )
+
+
+def list_runs(session: Session, *, owner_id: str, page: int = 1, page_size: int = 50,
+              status: str | None = None, target_id: str | None = None,
+              started_after: datetime | None = None, started_before: datetime | None = None,
+              sort_by: str = "created_at", sort_order: str = "desc") -> tuple[list[AssessmentRun], int]:
+    if page < 1 or not 1 <= page_size <= 100:
+        raise ValueError("page must be positive and page_size must be between 1 and 100")
+    sort_columns = {"created_at": AssessmentRun.created_at, "updated_at": AssessmentRun.updated_at}
+    if sort_by not in sort_columns or sort_order not in {"asc", "desc"}:
+        raise ValueError("unsupported run sort")
+    filters = [AssessmentRun.owner_id == owner_id]
+    if status:
+        filters.append(AssessmentRun.status == status)
+    if target_id:
+        filters.append(AssessmentRun.target_id == target_id)
+    if started_after:
+        filters.append(AssessmentRun.started_at >= started_after)
+    if started_before:
+        filters.append(AssessmentRun.started_at <= started_before)
+    count = session.scalar(select(func.count()).select_from(AssessmentRun).where(*filters)) or 0
+    primary = sort_columns[sort_by].asc() if sort_order == "asc" else sort_columns[sort_by].desc()
+    statement = select(AssessmentRun).where(*filters).order_by(primary, AssessmentRun.id.desc()).offset((page - 1) * page_size).limit(page_size)
+    return list(session.scalars(statement).all()), count
+
+
+def get_finding(session: Session, *, finding_id: uuid.UUID, owner_id: str) -> FindingRecord | None:
+    statement = (
+        select(FindingRecord).join(AssessmentRun)
+        .where(FindingRecord.id == finding_id, AssessmentRun.owner_id == owner_id)
+        .options(joinedload(FindingRecord.provenance), joinedload(FindingRecord.evidence_references),
+                 joinedload(FindingRecord.taxonomy_mappings))
+    )
+    return session.scalars(statement).unique().first()
+
+
+def list_findings_page(session: Session, *, owner_id: str, page: int = 1, page_size: int = 50,
+                       run_id: uuid.UUID | None = None, source_tool: str | None = None,
+                       severity: str | None = None, confidence: str | None = None,
+                       status: str | None = None, category: str | None = None,
+                       target_id: str | None = None, detected_after: datetime | None = None,
+                       detected_before: datetime | None = None, sort_by: str = "created_at",
+                       sort_order: str = "desc") -> tuple[list[FindingRecord], int]:
+    if page < 1 or not 1 <= page_size <= 100:
+        raise ValueError("page must be positive and page_size must be between 1 and 100")
+    sort_columns = {"created_at": FindingRecord.created_at, "last_observed_at": FindingRecord.last_observed_at,
+                    "severity": FindingRecord.severity, "status": FindingRecord.status}
+    if sort_by not in sort_columns or sort_order not in {"asc", "desc"}:
+        raise ValueError("unsupported finding sort")
+    filters = [AssessmentRun.owner_id == owner_id]
+    if run_id:
+        filters.append(FindingRecord.assessment_run_id == run_id)
+    if source_tool:
+        filters.append(FindingRecord.source_tool == source_tool)
+    if severity:
+        filters.append(FindingRecord.severity == severity)
+    if confidence:
+        filters.append(FindingRecord.confidence == confidence)
+    if status:
+        filters.append(FindingRecord.status == status)
+    if category:
+        filters.append(FindingRecord.category == category)
+    if target_id:
+        filters.append(AssessmentRun.target_id == target_id)
+    if detected_after:
+        filters.append(FindingRecord.first_detected_at >= detected_after)
+    if detected_before:
+        filters.append(FindingRecord.first_detected_at <= detected_before)
+    base = select(FindingRecord).join(AssessmentRun).where(*filters)
+    count = session.scalar(select(func.count()).select_from(FindingRecord).join(AssessmentRun).where(*filters)) or 0
+    primary = sort_columns[sort_by].asc() if sort_order == "asc" else sort_columns[sort_by].desc()
+    statement = base.options(joinedload(FindingRecord.provenance), joinedload(FindingRecord.evidence_references), joinedload(FindingRecord.taxonomy_mappings)).order_by(primary, FindingRecord.id.desc()).offset((page - 1) * page_size).limit(page_size)
+    return list(session.scalars(statement).unique().all()), count

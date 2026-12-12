@@ -421,6 +421,29 @@ Response `202 Accepted`:
 }
 ```
 
+### Implemented persistence query routes
+
+The authenticated local API exposes `GET /api/v1/runs` and
+`GET /api/v1/runs/{run_id}`, plus `GET /api/v1/findings` and
+`GET /api/v1/findings/{finding_id}`. These read through the PostgreSQL persistence
+repositories and return explicit Pydantic response models only.
+
+List responses use `{items, page, page_size, total}`. `page` is 1-based and
+`page_size` is 1–100 (default 50). Run filters are `status`, `target_id`,
+`started_after`, `started_before`, `sort_by=created_at|updated_at`, and
+`sort_order=asc|desc`. Finding filters are `run_id`, `source_tool`, `severity`,
+`confidence`, `status`, `category`, `target_id`, `detected_after`,
+`detected_before`, `sort_by=created_at|last_observed_at|severity|status`, and
+`sort_order=asc|desc`. Invalid UUIDs, enum values, pagination, filters, and sort
+fields return the standard validation envelope.
+
+Ordering is deterministic with the requested field followed by UUID descending.
+Responses include schema version, provenance, taxonomy mappings, and opaque sanitized
+evidence references only. Raw prompts, transcripts, scanner output, database details,
+and artifact paths are never returned. The routes use the existing backend bearer token
+and local-maintainer ownership convention; this is a development authorization boundary,
+not a replacement for future multi-user authentication.
+
 ## OpenAPI direction and implementation status
 
 FastAPI currently generates OpenAPI for health, readiness, and chat; `/docs` and `/openapi.json` are available when the development server runs. Health returns `{status: "ok", environment: string}` and readiness returns `{status: "ready", database: "not_checked", ollama: "not_checked"}`. Neither checks downstream dependencies. Chat requires a configured bearer token and returns normalized model provenance. The root `/` response exists but is excluded from OpenAPI. Scan, finding, and report routes remain proposed.
