@@ -7,7 +7,7 @@ Foundation for an individual, modular-monolith lab to assess the Northwind Retai
 - Python 3.12 for the backend (the Docker image uses Python 3.12).
 - Node.js 22.22.3+ (Node 26 works with Angular 22) and npm.
 - Docker and Docker Compose for containerized development.
-- A Supabase project for database-backed features. The health endpoint does not require database credentials.
+- A Supabase project or the repository's local Supabase CLI PostgreSQL instance for database-backed features. The health endpoint does not require database credentials.
 - Ollama is optional for this foundation. No model is downloaded automatically.
 
 ## Local setup
@@ -74,9 +74,16 @@ The API is at `http://127.0.0.1:8000`; the dashboard is at `http://localhost:420
 
 For a locally installed Ollama on macOS and a backend running in Docker, set `OLLAMA_DOCKER_BASE_URL=http://host.docker.internal:11434` in `.env`. From a backend running directly on macOS, use `OLLAMA_BASE_URL=http://127.0.0.1:11434`. Set the required `OLLAMA_MODEL`, `API_ACCESS_TOKEN`, `OLLAMA_TIMEOUT_SECONDS`, and `OLLAMA_MAX_RETRIES`. See the [Ollama integration guide](docs/integrations/ollama.md) for installation, configuration, and a synthetic chat check. The backend never downloads models automatically.
 
+## Database persistence
+
+Issue #18 adds PostgreSQL persistence for assessment runs, normalized findings,
+provenance, taxonomy mappings, and sanitized evidence references. Use the
+[database persistence guide](docs/setup/database.md) for local PostgreSQL setup,
+migrations, transactions, pagination, retention, and privacy boundaries.
+
 ## Database migration convention
 
-Supabase CLI SQL migrations under `supabase/migrations/` are the sole owners of schema changes. SQLAlchemy is used by the backend as ORM/query layer; Alembic is not used. The initial setup creates no application tables. Add schema in later reviewed migrations, including planned `scan_runs`, `findings`, `finding_evidence`, and `retest_history` when their feature work begins. See [migration ownership](supabase/migrations/README.md).
+Supabase CLI SQL migrations under `supabase/migrations/` are the sole owners of schema changes. SQLAlchemy is used by the backend as ORM/query layer; Alembic is not used. Apply the reviewed persistence migration to the local Supabase PostgreSQL instance or managed Supabase PostgreSQL. See [migration ownership](supabase/migrations/README.md).
 
 ## Security boundaries
 
