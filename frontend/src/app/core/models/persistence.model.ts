@@ -1,0 +1,6 @@
+export type RunStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
+export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'informational';
+export interface PageResponse<T> { items: T[]; page: number; page_size: number; total: number; }
+export interface AssessmentRun { id: string; owner_id: string; status: RunStatus; target_id: string; started_at: string | null; completed_at: string | null; created_at: string; updated_at: string; schema_version: string; summary: Record<string, unknown> | null; error_code: string | null; }
+export interface Provenance { source_tool_version: string | null; source_finding_id: string | null; source_result_id: string; target_identifier: string; model_name: string | null; model_version_or_digest: string | null; adapter_name: string; adapter_version: string; detected_at: string; normalized_at: string; original_category: string; }
+export interface Finding { id: string; assessment_run_id: string; schema_version: string; source_tool: string; title: string; description: string; category: string; subcategory: string | null; severity: Severity; confidence: string; status: string; first_detected_at: string; last_observed_at: string; created_at: string; updated_at: string; remediation: string | null; provenance: Provenance | null; }
